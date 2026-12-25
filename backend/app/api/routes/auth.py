@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_auth_context
@@ -12,24 +12,34 @@ from app.services import auth_service
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _set_session_cookie(response: Response, raw_token: str) -> None:
+def _is_https_request(request: Request) -> bool:
+    if settings.cookie_secure:
+        return True
+    if request.url.scheme == "https":
+        return True
+    forwarded_proto = request.headers.get("x-forwarded-proto", "")
+    first_proto = forwarded_proto.split(",")[0].strip().lower()
+    return first_proto == "https"
+
+
+def _set_session_cookie(request: Request, response: Response, raw_token: str) -> None:
     response.set_cookie(
         key=settings.session_cookie_name,
         value=raw_token,
         httponly=True,
         samesite=settings.cookie_samesite,
-        secure=settings.cookie_secure,
+        secure=_is_https_request(request),
         path="/",
     )
 
 
-def _clear_session_cookie(response: Response) -> None:
+def _clear_session_cookie(request: Request, response: Response) -> None:
     response.delete_cookie(
         key=settings.session_cookie_name,
         path="/",
         httponly=True,
         samesite=settings.cookie_samesite,
-        secure=settings.cookie_secure,
+        secure=_is_https_request(request),
     )
 
 
@@ -51,6 +61,7 @@ def register_driver(
 @router.post("/login", response_model=AuthSessionResponse)
 def login(
     payload: LoginRequest,
+    request: Request,
     response: Response,
     db: Session = Depends(get_db),
 ) -> AuthSessionResponse:
@@ -59,7 +70,7 @@ def login(
         email=str(payload.email),
         password=payload.password,
     )
-    _set_session_cookie(response, raw_token)
+    _set_session_cookie(request, response, raw_token)
     return AuthSessionResponse(
         user=auth_service.serialize_user(db, user),
         csrf_token=session_row.csrf_token,
@@ -70,12 +81,13 @@ def login(
 
 @router.post("/logout", response_model=MessageResponse)
 def logout(
+    request: Request,
     response: Response,
     ctx: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db),
 ) -> MessageResponse:
     auth_service.revoke_session(db, ctx.session)
-    _clear_session_cookie(response)
+    _clear_session_cookie(request, response)
     return MessageResponse(message="Logged out successfully.")
 
 

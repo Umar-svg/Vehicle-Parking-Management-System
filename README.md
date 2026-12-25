@@ -1,3 +1,5 @@
+# Vehicle-Parking-Management-System
+Full-stack vehicle parking management system built with React, TypeScript, FastAPI and MySQL, featuring real-time availability, reservations, ticketing, automated fee calculation and role-based access control.
 # Vehicle Parking Management System (VPMS)
 
 VPMS lets drivers compare parking rates and hold a space before they arrive. Attendants use the same booking to check the vehicle in, calculate the fee and issue a receipt. Administrators can track occupancy and revenue across parking areas.
@@ -77,6 +79,19 @@ Pop-Location
 ```
 
 Open [the application](http://localhost:5173), [API health](http://localhost:8000/api/health) or [Swagger UI](http://localhost:8000/api/docs). Close the two server processes with Ctrl+C when finished.
+
+### 4. Optional Temporary Remote Access (Cloudflare Quick Tunnel)
+Use demo data only. The script prints a temporary public HTTPS link. Share it privately and stop the tunnel after the demo.
+
+```powershell
+.\scripts\start-remote-access.ps1
+```
+Stop remote access cleanly (or re-run `start-remote-access.ps1` to generate a fresh URL):
+```powershell
+.\scripts\stop-remote-access.ps1
+```
+
+---
 
 ## Demo accounts
 

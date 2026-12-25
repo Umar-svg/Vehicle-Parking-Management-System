@@ -206,3 +206,18 @@ def test_tc42_password_hash_and_idle_timeout_ignores_background_poll(
     set_clock_override(base + timedelta(minutes=30))
     expired = client.get("/api/auth/me")
     assert expired.status_code == 401
+
+
+def test_tc42_https_forwarded_proto_sets_secure_cookie(client: TestClient, db_session: Session):
+    _create_user(db_session, name="HTTPS User", email="https@test.local", password="Password123!", role=UserRole.DRIVER)
+    res = client.post(
+        "/api/auth/login",
+        json={"email": "https@test.local", "password": "Password123!"},
+        headers={"X-Forwarded-Proto": "https, http"},
+    )
+    assert res.status_code == 200
+    set_cookie = res.headers.get("set-cookie", "").lower()
+    assert "httponly" in set_cookie
+    assert "samesite=lax" in set_cookie
+    assert "secure" in set_cookie
+

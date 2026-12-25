@@ -1,4 +1,4 @@
-import { Capacity } from "../../components/Capacity";
+import "./parking-areas.css";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../../api/client";
@@ -190,12 +190,12 @@ export function DriverDashboardPage() {
                   gap: "0.75rem",
                   padding: "0.75rem",
                   background: "var(--warn-soft)",
-                  border: "1px solid #fcd34d",
+                  border: "1px solid var(--tone-11)",
                   borderRadius: "8px",
                 }}
               >
                 <div>
-                  <strong>{res.reference}</strong> — {res.area_name} · Slot{" "}
+                  <strong>{res.reference}</strong> &middot; {res.area_name} · Slot{" "}
                   <strong>{res.slot_number}</strong> · Plate <strong>{res.vehicle_plate}</strong>
                   <div className="field-hint">
                     Expires at {formatLocalDateTime(res.expires_at)} (Asia/Karachi)
@@ -286,49 +286,61 @@ export function DriverDashboardPage() {
       <section className="card">
         <h2>2. Active Parking Areas</h2>
         {loading ? (
-          <p className="field-hint">Loading live availability...</p>
+          <p className="field-hint">Loading live availability…</p>
         ) : areas.length === 0 ? (
           <div className="empty-state">No active parking areas match your search criteria.</div>
         ) : (
           <div className="grid-2 search-results">
             {areas.map((area) => {
               const isSelected = selectedAreaSlots?.area.area_id === area.area_id;
+              const c = area.counts;
+              const states = ["available", "reserved", "occupied", "inactive"] as const;
               return (
-                <article
-                  key={area.area_id}
-                  className="card"
-                  style={{
-                    margin: 0,
-                    borderColor: isSelected ? "var(--primary)" : undefined,
-                    borderWidth: isSelected ? "2px" : "1px",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem", flexWrap: "wrap" }}>
+                <article key={area.area_id} className="parking-pass" data-selected={isSelected}>
+                  <div className="pass-place">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/>
+                      <circle cx="12" cy="10" r="2.7"/>
+                    </svg>
                     <div>
-                      <h3 style={{ margin: 0 }}>{area.name}</h3>
-                      <div className="field-hint">{area.location}</div>
+                      <h3>{area.name}</h3>
+                      <span>{area.location}</span>
                     </div>
-                    <strong style={{ fontSize: "1.05rem", color: "var(--primary)" }}>
-                      {formatPKR(area.current_hourly_rate)}/hr
-                    </strong>
+                    <strong>{formatPKR(area.current_hourly_rate)}<small>/hr</small></strong>
                   </div>
-                  <Capacity counts={area.counts}/><div className="btn-row" style={{ marginBlock: "0.75rem" }}>
-                    <span className="badge badge-available">Available: {area.counts.available}</span>
-                    <span className="badge badge-reserved">Reserved: {area.counts.reserved}</span>
-                    <span className="badge badge-occupied">Occupied: {area.counts.occupied}</span>
-                    <span className="badge badge-inactive">Inactive: {area.counts.inactive}</span>
+                  <div className="pass-count">
+                    {c.total ? <b>{c.available} of {c.total} available</b> : <b className="no-slots">No slots configured</b>}
+                    {c.total > 0 && (
+                      <span>
+                        {c.available_car} {c.available_car === 1 ? "car" : "cars"} &middot;{" "}
+                        {c.available_motorcycle} {c.available_motorcycle === 1 ? "motorcycle" : "motorcycles"}
+                      </span>
+                    )}
                   </div>
-                  <div className="field-hint" style={{ marginBlockEnd: "0.75rem" }}>
-                    Free by type: <strong>{area.counts.available_car} Car</strong> ·{" "}
-                    <strong>{area.counts.available_motorcycle} Motorcycle</strong>
+                  <div className="pass-bays" aria-hidden="true">
+                    {states.map(state => c[state] > 0 && (
+                      <div key={state} className={state} style={{flexGrow: c[state]}}>
+                        {Array.from({length: c.total <= 20 ? c[state] : 1}, (_, i) => <i key={i}/>)}
+                      </div>
+                    ))}
                   </div>
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${isSelected ? "btn-primary" : "btn-secondary"}`}
-                    onClick={() => handleViewSlots(area.area_id)}
-                  >
-                    {isSelected ? "Refresh Slots" : "View Slots"}
-                  </button>
+                  <div className="pass-key">
+                    {states.slice(1).map(state => <span key={state} className={state}>{state} {c[state]}</span>)}
+                  </div>
+                  <div className="pass-end">
+                    {isSelected && <strong>Selected</strong>}
+                    <button
+                      type="button"
+                      className={isSelected ? "btn btn-primary" : "btn btn-secondary"}
+                      aria-label={`${isSelected ? "Refresh Slots" : "View Slots"} for ${area.name}`}
+                      onClick={() => handleViewSlots(area.area_id)}
+                    >
+                      {isSelected ? "Refresh Slots" : "View Slots"}
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                        <path d={isSelected ? "M20 10a8 8 0 1 0-1 7M20 4v6h-6" : "M4 12h16m-6-6 6 6-6 6"}/>
+                      </svg>
+                    </button>
+                  </div>
                 </article>
               );
             })}

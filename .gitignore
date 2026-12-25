@@ -24,6 +24,9 @@ frontend/test-results/
 # Backups & logs
 backups/*.sql
 backups/*.sql.gz
+tools/cloudflared.exe
+logs/
+.remote-access.pids.json
 *.log
 *.tmp
 
