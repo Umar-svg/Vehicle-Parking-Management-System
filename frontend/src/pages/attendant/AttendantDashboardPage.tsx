@@ -5,6 +5,7 @@ import { ReceiptModal } from "../../components/ReceiptModal";
 import { TicketModal } from "../../components/TicketModal";
 import type { AttendantDashboardResponse, ReceiptOut, TicketOut } from "../../types/vpms";
 import { formatDuration, formatLocalDateTime, formatPKR } from "../../utils/format";
+import { useLiveRefresh } from "../../utils/liveSync";
 
 export function AttendantDashboardPage() {
   const [data, setData] = useState<AttendantDashboardResponse | null>(null);
@@ -13,23 +14,26 @@ export function AttendantDashboardPage() {
   const [ticketModal, setTicketModal] = useState<TicketOut | null>(null);
   const [receiptModal, setReceiptModal] = useState<ReceiptOut | null>(null);
 
-  const load = useCallback(async () => {
-    setError(null);
+  const load = useCallback(async (backgroundPoll = false) => {
+    if (!backgroundPoll) setError(null);
     try {
-      setData(await api.attendantDashboard());
+      setData(await api.attendantDashboard(backgroundPoll));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load attendant dashboard.");
+      if (!backgroundPoll) {
+        setError(err instanceof ApiError ? err.message : "Failed to load attendant dashboard.");
+      }
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load();
-    const onFocus = () => load();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    load(false);
   }, [load]);
+
+  useLiveRefresh(() => {
+    load(true);
+  }, 5000);
 
   const openReceipt = async (sessionId: number) => {
     setError(null);
@@ -65,7 +69,7 @@ export function AttendantDashboardPage() {
           <Link to="/attendant/profile" className="btn btn-secondary">
             My Profile
           </Link>
-          <button type="button" className="btn btn-secondary" onClick={load}>
+          <button type="button" className="btn btn-secondary" onClick={() => load(false)}>
             Refresh
           </button>
         </div>

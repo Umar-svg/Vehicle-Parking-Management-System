@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, get_auth_context
+from app.api.deps import AuthContext, get_auth_context, resolve_session_cookie_name
 from app.clock import to_utc_iso, utcnow
 from app.config import settings
 from app.database import get_db
@@ -24,7 +24,7 @@ def _is_https_request(request: Request) -> bool:
 
 def _set_session_cookie(request: Request, response: Response, raw_token: str) -> None:
     response.set_cookie(
-        key=settings.session_cookie_name,
+        key=resolve_session_cookie_name(request),
         value=raw_token,
         httponly=True,
         samesite=settings.cookie_samesite,
@@ -35,7 +35,7 @@ def _set_session_cookie(request: Request, response: Response, raw_token: str) ->
 
 def _clear_session_cookie(request: Request, response: Response) -> None:
     response.delete_cookie(
-        key=settings.session_cookie_name,
+        key=resolve_session_cookie_name(request),
         path="/",
         httponly=True,
         samesite=settings.cookie_samesite,

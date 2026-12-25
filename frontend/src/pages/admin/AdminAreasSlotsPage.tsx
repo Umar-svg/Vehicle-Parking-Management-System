@@ -4,6 +4,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { SlotGrid } from "../../components/SlotGrid";
 import type { AreaOut, AreaSlotsResponse, SlotOut, VehicleType } from "../../types/vpms";
 import { formatPKR } from "../../utils/format";
+import { useLiveRefresh } from "../../utils/liveSync";
 
 export function AdminAreasSlotsPage() {
   const [areas, setAreas] = useState<AreaOut[]>([]);
@@ -41,9 +42,9 @@ export function AdminAreasSlotsPage() {
   const [success, setSuccess] = useState<string | null>(null);
 
   const loadAreas = useCallback(
-    async (keepId?: number) => {
+    async (keepId?: number, backgroundPoll = false) => {
       try {
-        const list = await api.listAreas();
+        const list = await api.listAreas({ backgroundPoll });
         setAreas(list);
         const targetId =
           keepId ??
@@ -52,20 +53,28 @@ export function AdminAreasSlotsPage() {
             : list[0]?.area_id ?? null);
         setSelectedAreaId(targetId);
         if (targetId !== null) {
-          const g = await api.getAreaSlots(targetId);
+          const g = await api.getAreaSlots(targetId, "", backgroundPoll);
           setGrid(g);
-          setEditName(g.area.name);
-          setEditLoc(g.area.location);
-          setNewRate(Number(g.area.current_hourly_rate).toFixed(2));
+          if (!backgroundPoll) {
+            setEditName(g.area.name);
+            setEditLoc(g.area.location);
+            setNewRate(Number(g.area.current_hourly_rate).toFixed(2));
+          }
         } else {
           setGrid(null);
         }
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : "Failed to load areas.");
+        if (!backgroundPoll) {
+          setError(err instanceof ApiError ? err.message : "Failed to load areas.");
+        }
       }
     },
     [selectedAreaId]
   );
+
+  useLiveRefresh(() => {
+    loadAreas(undefined, true);
+  }, 5000);
 
   useEffect(() => {
     loadAreas();

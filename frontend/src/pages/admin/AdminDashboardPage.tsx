@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { api, ApiError } from "../../api/client";
 import type { AdminDashboardResponse } from "../../types/vpms";
 import { formatPKR, todayKarachiIso } from "../../utils/format";
+import { useLiveRefresh } from "../../utils/liveSync";
 
 export function AdminDashboardPage() {
   const [selectedDate, setSelectedDate] = useState(todayKarachiIso);
@@ -11,20 +12,26 @@ export function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (dateStr: string) => {
-    setError(null);
+  const load = useCallback(async (dateStr: string, backgroundPoll = false) => {
+    if (!backgroundPoll) setError(null);
     try {
-      setData(await api.adminDashboard(dateStr));
+      setData(await api.adminDashboard(dateStr, backgroundPoll));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load admin dashboard.");
+      if (!backgroundPoll) {
+        setError(err instanceof ApiError ? err.message : "Failed to load admin dashboard.");
+      }
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load(selectedDate);
+    load(selectedDate, false);
   }, [load, selectedDate]);
+
+  useLiveRefresh(() => {
+    load(selectedDate, true);
+  }, 5000);
 
   return (
     <div>

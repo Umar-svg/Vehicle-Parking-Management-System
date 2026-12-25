@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { SlotGrid } from "../../components/SlotGrid";
 import type { AreaOut, AreaSlotsResponse, ReservationOut, SlotOut, VehicleOut, VehicleType } from "../../types/vpms";
 import { formatCountdown, formatLocalDateTime, formatPKR } from "../../utils/format";
+import { useLiveRefresh } from "../../utils/liveSync";
 
 export function DriverDashboardPage() {
   const [vehicles, setVehicles] = useState<VehicleOut[]>([]);
@@ -32,15 +33,21 @@ export function DriverDashboardPage() {
   );
 
   const loadAll = useCallback(
-    async (opts?: { q?: string; vType?: VehicleType | ""; keepAreaId?: number }) => {
-      setError(null);
+    async (opts?: {
+      q?: string;
+      vType?: VehicleType | "";
+      keepAreaId?: number;
+      backgroundPoll?: boolean;
+    }) => {
+      const bg = Boolean(opts?.backgroundPoll);
+      if (!bg) setError(null);
       try {
         const qVal = opts?.q ?? searchText;
         const vtVal = opts?.vType !== undefined ? opts.vType : typeFilter;
         const [vList, aList, rList] = await Promise.all([
-          api.listVehicles(),
-          api.listAreas({ q: qVal, vehicle_type: vtVal }),
-          api.listReservations(),
+          api.listVehicles(bg),
+          api.listAreas({ q: qVal, vehicle_type: vtVal, backgroundPoll: bg }),
+          api.listReservations(bg),
         ]);
         setVehicles(vList);
         setAreas(aList);
@@ -58,12 +65,16 @@ export function DriverDashboardPage() {
 
         const areaIdToRefresh = opts?.keepAreaId ?? selectedAreaSlots?.area.area_id;
         if (areaIdToRefresh && aList.some((a) => a.area_id === areaIdToRefresh)) {
-          const grid = await api.getAreaSlots(areaIdToRefresh, vtVal);
+          const grid = await api.getAreaSlots(areaIdToRefresh, vtVal, bg);
           setSelectedAreaSlots(grid);
           setServerOffsetMs(new Date(grid.server_time_utc).getTime() - Date.now());
+        } else if (areaIdToRefresh && !aList.some((a) => a.area_id === areaIdToRefresh)) {
+          setSelectedAreaSlots(null);
         }
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : "Unable to load parking availability.");
+        if (!bg) {
+          setError(err instanceof ApiError ? err.message : "Unable to load parking availability.");
+        }
       } finally {
         setLoading(false);
       }
@@ -73,12 +84,12 @@ export function DriverDashboardPage() {
 
   useEffect(() => {
     loadAll();
-    // Refresh on return to page
-    const onFocus = () => loadAll();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useLiveRefresh(() => {
+    loadAll({ backgroundPoll: true });
+  }, 5000);
 
   useEffect(() => {
     if (activeReservations.length === 0) return;

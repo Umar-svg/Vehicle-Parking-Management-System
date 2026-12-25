@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import type { AdminReportResponse, AreaOut } from "../../types/vpms";
 import { formatLocalDateTime, formatPKR, todayKarachiIso } from "../../utils/format";
+import { useLiveRefresh } from "../../utils/liveSync";
 
 export function AdminReportsPage() {
   const today = todayKarachiIso();
@@ -13,36 +14,59 @@ export function AdminReportsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadReport = useCallback(async () => {
-    setError(null);
-    setLoading(true);
-    try {
-      setReport(
-        await api.adminReports({
-          date_from: dateFrom,
-          date_to: dateTo,
-          area_id: areaId || undefined,
-        })
-      );
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to generate report.");
-    } finally {
-      setLoading(false);
-    }
-  }, [dateFrom, dateTo, areaId]);
+  const loadReport = useCallback(
+    async (backgroundPoll = false) => {
+      if (!backgroundPoll) {
+        setError(null);
+        setLoading(true);
+      }
+      try {
+        setReport(
+          await api.adminReports({
+            date_from: dateFrom,
+            date_to: dateTo,
+            area_id: areaId || undefined,
+            backgroundPoll,
+          })
+        );
+      } catch (err) {
+        if (!backgroundPoll) {
+          setError(err instanceof ApiError ? err.message : "Failed to generate report.");
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [dateFrom, dateTo, areaId]
+  );
 
   useEffect(() => {
     api.listAreas().then(setAreas).catch(() => {});
-    loadReport();
+    loadReport(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useLiveRefresh(() => {
+    loadReport(true);
+  }, 5000);
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    loadReport();
+    loadReport(false);
   };
 
-  const csvUrl = `/api/admin/reports/export.csv?date_from=${encodeURIComponent(dateFrom)}&date_to=${encodeURIComponent(dateTo)}${areaId ? `&area_id=${encodeURIComponent(areaId)}` : ""}`;
+  const handleExportCsv = async () => {
+    setError(null);
+    try {
+      await api.downloadAdminReportCsv({
+        date_from: dateFrom,
+        date_to: dateTo,
+        area_id: areaId || undefined,
+      });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "CSV export failed.");
+    }
+  };
 
   return (
     <div>
@@ -55,9 +79,9 @@ export function AdminReportsPage() {
           </p>
         </div>
         {report && (
-          <a className="btn btn-secondary" href={csvUrl} download>
+          <button type="button" className="btn btn-secondary" onClick={handleExportCsv}>
             Export CSV (Optional)
-          </a>
+          </button>
         )}
       </div>
 

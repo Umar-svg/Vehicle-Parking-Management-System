@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import { ReceiptModal } from "../../components/ReceiptModal";
 import { TicketModal } from "../../components/TicketModal";
 import type { ReceiptOut, TicketOut } from "../../types/vpms";
 import { formatDuration, formatLocalDateTime, formatPKR } from "../../utils/format";
+import { useLiveRefresh } from "../../utils/liveSync";
 
 export function AttendantActivityPage() {
   const [items, setItems] = useState<TicketOut[]>([]);
@@ -12,13 +13,26 @@ export function AttendantActivityPage() {
   const [ticketModal, setTicketModal] = useState<TicketOut | null>(null);
   const [receiptModal, setReceiptModal] = useState<ReceiptOut | null>(null);
 
-  useEffect(() => {
-    api
-      .attendantActivity()
-      .then(setItems)
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Failed to load activity."))
-      .finally(() => setLoading(false));
+  const load = useCallback(async (backgroundPoll = false) => {
+    if (!backgroundPoll) setError(null);
+    try {
+      setItems(await api.attendantActivity(backgroundPoll));
+    } catch (err) {
+      if (!backgroundPoll) {
+        setError(err instanceof ApiError ? err.message : "Failed to load activity.");
+      }
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    load(false);
+  }, [load]);
+
+  useLiveRefresh(() => {
+    load(true);
+  }, 5000);
 
   const openReceipt = async (sessionId: number) => {
     try {

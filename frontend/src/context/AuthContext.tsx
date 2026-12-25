@@ -19,9 +19,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
-  const refreshUser = useCallback(async () => {
+  const refreshUser = useCallback(async (backgroundPoll = false) => {
     try {
-      const data = await api.me(false);
+      const data = await api.me(backgroundPoll);
       setCsrfToken(data.csrf_token);
       setUser(data.user);
     } catch {
@@ -33,7 +33,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshUser();
+    refreshUser(false);
   }, [refreshUser]);
 
   useEffect(() => {
@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         clearSessionNotice: () => setSessionNotice(null),
         login,
         logout,
-        refreshUser,
+        refreshUser: () => refreshUser(false),
       }}
     >
       {children}

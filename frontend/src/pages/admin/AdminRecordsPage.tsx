@@ -4,6 +4,7 @@ import { ReceiptModal } from "../../components/ReceiptModal";
 import { TicketModal } from "../../components/TicketModal";
 import type { AreaOut, PaymentRecordOut, ReceiptOut, ReservationOut, TicketOut } from "../../types/vpms";
 import { formatDuration, formatLocalDateTime, formatPKR } from "../../utils/format";
+import { useLiveRefresh } from "../../utils/liveSync";
 
 type RecordTab = "sessions" | "reservations" | "payments";
 
@@ -26,9 +27,11 @@ export function AdminRecordsPage() {
   const [receiptModal, setReceiptModal] = useState<ReceiptOut | null>(null);
 
   const load = useCallback(
-    async (activeTab: RecordTab) => {
-      setError(null);
-      setLoading(true);
+    async (activeTab: RecordTab, backgroundPoll = false) => {
+      if (!backgroundPoll) {
+        setError(null);
+        setLoading(true);
+      }
       try {
         const res = await api.adminRecords({
           record_type: activeTab,
@@ -37,12 +40,15 @@ export function AdminRecordsPage() {
           date_from: dateFrom || undefined,
           date_to: dateTo || undefined,
           q: q || undefined,
+          backgroundPoll,
         });
         if (activeTab === "sessions") setSessions(res as TicketOut[]);
         else if (activeTab === "reservations") setReservations(res as ReservationOut[]);
         else setPayments(res as PaymentRecordOut[]);
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : "Failed to load records.");
+        if (!backgroundPoll) {
+          setError(err instanceof ApiError ? err.message : "Failed to load records.");
+        }
       } finally {
         setLoading(false);
       }
@@ -55,9 +61,13 @@ export function AdminRecordsPage() {
   }, []);
 
   useEffect(() => {
-    load(tab);
+    load(tab, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
+
+  useLiveRefresh(() => {
+    load(tab, true);
+  }, 5000);
 
   const handleFilter = (e: FormEvent) => {
     e.preventDefault();

@@ -4,6 +4,7 @@ import { api, ApiError } from "../../api/client";
 import { SlotGrid } from "../../components/SlotGrid";
 import type { AreaOut, AreaSlotsResponse } from "../../types/vpms";
 import { formatPKR } from "../../utils/format";
+import { useLiveRefresh } from "../../utils/liveSync";
 
 export function AttendantSlotsPage() {
   const [searchParams] = useSearchParams();
@@ -13,30 +14,50 @@ export function AttendantSlotsPage() {
   const [grid, setGrid] = useState<AreaSlotsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const loadGrid = useCallback(async (areaId: number) => {
-    setError(null);
+  const loadGrid = useCallback(async (areaId: number, backgroundPoll = false) => {
+    if (!backgroundPoll) setError(null);
     try {
-      setGrid(await api.getAreaSlots(areaId));
+      setGrid(await api.getAreaSlots(areaId, "", backgroundPoll));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load slot grid.");
+      if (!backgroundPoll) {
+        setError(err instanceof ApiError ? err.message : "Failed to load slot grid.");
+      }
     }
   }, []);
 
-  useEffect(() => {
-    api
-      .listAreas()
-      .then((list) => {
+  const loadAll = useCallback(
+    async (backgroundPoll = false) => {
+      try {
+        const list = await api.listAreas({ backgroundPoll });
         setAreas(list);
-        const requested =
-          initialAreaParam && list.find((a) => a.area_id === Number(initialAreaParam));
-        const target = requested ?? list[0];
-        if (target) {
-          setSelectedId(target.area_id);
-          loadGrid(target.area_id);
+        const preferred =
+          (selectedId && list.find((a) => a.area_id === selectedId)) ||
+          (initialAreaParam && list.find((a) => a.area_id === Number(initialAreaParam))) ||
+          list[0];
+        if (preferred) {
+          setSelectedId(preferred.area_id);
+          await loadGrid(preferred.area_id, backgroundPoll);
+        } else {
+          setSelectedId(null);
+          setGrid(null);
         }
-      })
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Failed to load areas."));
-  }, [initialAreaParam, loadGrid]);
+      } catch (err) {
+        if (!backgroundPoll) {
+          setError(err instanceof ApiError ? err.message : "Failed to load areas.");
+        }
+      }
+    },
+    [initialAreaParam, loadGrid, selectedId]
+  );
+
+  useEffect(() => {
+    loadAll(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialAreaParam]);
+
+  useLiveRefresh(() => {
+    loadAll(true);
+  }, 5000);
 
   return (
     <div>

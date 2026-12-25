@@ -122,12 +122,14 @@ async function main() {
 
     // Verify Secure + HttpOnly + SameSite=Lax cookie over HTTPS!
     const cookies = await ctx1.cookies(PUBLIC_URL);
-    const sessCookie = cookies.find((c) => c.name === "vpms_session");
+    const sessCookie = cookies.find(
+      (c) => c.name === "vpms_session" || c.name.startsWith("vpms_session_t_")
+    );
     assert.ok(sessCookie, "vpms_session cookie missing");
     assert.equal(sessCookie.httpOnly, true, "vpms_session must be HttpOnly");
     assert.equal(sessCookie.secure, true, "vpms_session must be Secure over HTTPS");
     assert.equal(sessCookie.sameSite, "Lax", "vpms_session must be SameSite=Lax");
-    record("Login & HTTPS cookie security", `vpms_session HttpOnly=${sessCookie.httpOnly}, Secure=${sessCookie.secure}, SameSite=${sessCookie.sameSite}`);
+    record("Login & HTTPS cookie security", `${sessCookie.name} HttpOnly=${sessCookie.httpOnly}, Secure=${sessCookie.secure}, SameSite=${sessCookie.sameSite}`);
 
     // Register disposable vehicle RMT-xxxx
     await page1.click('nav a:has-text("My Vehicles")');

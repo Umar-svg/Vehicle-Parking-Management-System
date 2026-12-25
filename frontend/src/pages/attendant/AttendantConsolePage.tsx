@@ -12,6 +12,7 @@ import type {
   VehicleType,
 } from "../../types/vpms";
 import { formatDuration, formatLocalDateTime, formatPKR, normalizePlatePreview } from "../../utils/format";
+import { useLiveRefresh } from "../../utils/liveSync";
 
 export function AttendantConsolePage() {
   const [searchParams] = useSearchParams();
@@ -52,35 +53,42 @@ export function AttendantConsolePage() {
   );
 
   const loadWorkspace = useCallback(
-    async (areaOverride?: number, qOverride?: string) => {
-      setError(null);
+    async (areaOverride?: number, qOverride?: string, backgroundPoll = false) => {
+      if (!backgroundPoll) setError(null);
       try {
-        const assignedAreas = await api.listAreas();
+        const assignedAreas = await api.listAreas({ backgroundPoll });
         setAreas(assignedAreas);
+        const preferredId = areaOverride ?? selectedAreaId;
         const activeId =
-          areaOverride ??
-          (selectedAreaId && assignedAreas.some((a) => a.area_id === selectedAreaId)
-            ? selectedAreaId
-            : assignedAreas[0]?.area_id ?? null);
+          preferredId !== null && assignedAreas.some((a) => a.area_id === preferredId)
+            ? preferredId
+            : assignedAreas[0]?.area_id ?? null;
         setSelectedAreaId(activeId);
 
         if (activeId !== null) {
           const sessions = await api.listAttendantSessions({
             area_id: activeId,
             q: qOverride !== undefined ? qOverride : sessionFilter,
+            backgroundPoll,
           });
           setLiveSessions(sessions);
         } else {
           setLiveSessions([]);
         }
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : "Failed to load attendant workspace.");
+        if (!backgroundPoll) {
+          setError(err instanceof ApiError ? err.message : "Failed to load attendant workspace.");
+        }
       } finally {
         setLoading(false);
       }
     },
     [selectedAreaId, sessionFilter]
   );
+
+  useLiveRefresh(() => {
+    loadWorkspace(undefined, undefined, true);
+  }, 5000);
 
   useEffect(() => {
     loadWorkspace();

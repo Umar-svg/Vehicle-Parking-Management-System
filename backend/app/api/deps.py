@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import timedelta
+import re
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -12,6 +13,17 @@ from app.models.entities import AttendantArea, ParkingArea, User, UserRole, User
 from app.security import hash_session_token, verify_csrf_token
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+TAB_ID_PATTERN = re.compile(r"^t_[a-f0-9]{8,16}$")
+
+
+def resolve_session_cookie_name(request: Request) -> str:
+    """Return a tab-scoped HttpOnly cookie name when X-VPMS-Tab-Id is sent,
+    allowing multiple roles to stay signed in independently across separate
+    browser tabs while keeping every session HttpOnly, SameSite, and Secure."""
+    raw_tab_id = request.headers.get("X-VPMS-Tab-Id", "").strip()
+    if raw_tab_id and TAB_ID_PATTERN.fullmatch(raw_tab_id):
+        return f"{settings.session_cookie_name}_{raw_tab_id}"
+    return settings.session_cookie_name
 
 
 @dataclass
@@ -24,7 +36,8 @@ def get_auth_context(
     request: Request,
     db: Session = Depends(get_db),
 ) -> AuthContext:
-    raw_token = request.cookies.get(settings.session_cookie_name)
+    cookie_name = resolve_session_cookie_name(request)
+    raw_token = request.cookies.get(cookie_name)
     if not raw_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

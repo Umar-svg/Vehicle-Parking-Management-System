@@ -1,5 +1,5 @@
 import { LandingPage } from "./pages/LandingPage";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { useAuth } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
@@ -42,7 +42,13 @@ function RequireRole({ roles, children }: { roles: UserRole[]; children: React.R
       <div className="card">
         <h1>Access Denied</h1>
         <div className="alert alert-error" role="alert">
-          Your account role ({user.role}) is not permitted to view this page.
+          Your current signed-in account (<strong>{user.email}</strong>, role: <strong>{user.role}</strong>) is not
+          permitted to view this page.
+        </div>
+        <div className="btn-row" style={{ marginTop: "0.75rem" }}>
+          <Link to={homeForRole(user.role)} className="btn btn-primary">
+            Go to My Dashboard
+          </Link>
         </div>
       </div>
     );

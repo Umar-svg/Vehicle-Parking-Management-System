@@ -21,12 +21,48 @@ import type {
   VehicleOut,
   VehicleType,
 } from "../types/vpms";
+import { broadcastDataChange } from "../utils/liveSync";
 
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
     super(message);
     this.status = status;
+  }
+}
+
+const TAB_ID_STORAGE_KEY = "vpms_tab_id";
+let memoryTabId = "";
+
+/**
+ * Return a per-tab non-secret identifier stored in sessionStorage.
+ * sessionStorage is isolated per browser tab and persists across tab refreshes,
+ * allowing each tab to own its own HttpOnly server session cookie without storing
+ * any credentials or session tokens in JavaScript-readable storage.
+ */
+export function getTabId(): string {
+  try {
+    const existing = window.sessionStorage.getItem(TAB_ID_STORAGE_KEY);
+    if (existing && /^t_[a-f0-9]{8,16}$/.test(existing)) {
+      return existing;
+    }
+    const bytes = new Uint8Array(6);
+    if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const created = `t_${hex}`;
+    window.sessionStorage.setItem(TAB_ID_STORAGE_KEY, created);
+    return created;
+  } catch {
+    if (!memoryTabId) {
+      memoryTabId = `t_${Math.floor(Math.random() * 0xffffffff)
+        .toString(16)
+        .padStart(8, "0")}`;
+    }
+    return memoryTabId;
   }
 }
 
@@ -50,7 +86,9 @@ interface RequestOptions {
 
 async function apiFetch<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const method = opts.method ?? "GET";
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    "X-VPMS-Tab-Id": getTabId(),
+  };
   if (opts.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -86,7 +124,11 @@ async function apiFetch<T>(path: string, opts: RequestOptions = {}): Promise<T> 
     throw new ApiError(res.status, message);
   }
 
-  return (await res.json()) as T;
+  const data = (await res.json()) as T;
+  if (method !== "GET" && !path.startsWith("/auth/")) {
+    broadcastDataChange(path);
+  }
+  return data;
 }
 
 export const api = {
@@ -107,7 +149,8 @@ export const api = {
     apiFetch<{ message: string }>("/profile/change-password", { method: "POST", body: payload }),
 
   // Vehicles (Driver)
-  listVehicles: () => apiFetch<VehicleOut[]>("/vehicles"),
+  listVehicles: (backgroundPoll = false) =>
+    apiFetch<VehicleOut[]>("/vehicles", { backgroundPoll }),
   createVehicle: (payload: { plate_display: string; vehicle_type: VehicleType }) =>
     apiFetch<VehicleOut>("/vehicles", { method: "POST", body: payload }),
   updateVehicle: (vehicleId: number, payload: { plate_display?: string; vehicle_type: VehicleType }) =>
@@ -118,20 +161,21 @@ export const api = {
     apiFetch<VehicleOut>(`/vehicles/${vehicleId}/reactivate`, { method: "POST" }),
 
   // Areas & Slots
-  listAreas: (params?: { q?: string; vehicle_type?: VehicleType | "" }) => {
+  listAreas: (params?: { q?: string; vehicle_type?: VehicleType | ""; backgroundPoll?: boolean }) => {
     const qs = new URLSearchParams();
     if (params?.q?.trim()) qs.set("q", params.q.trim());
     if (params?.vehicle_type) qs.set("vehicle_type", params.vehicle_type);
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
-    return apiFetch<AreaOut[]>(`/areas${suffix}`);
+    return apiFetch<AreaOut[]>(`/areas${suffix}`, { backgroundPoll: params?.backgroundPoll });
   },
-  getAreaSlots: (areaId: number, vehicleType?: VehicleType | "") => {
+  getAreaSlots: (areaId: number, vehicleType?: VehicleType | "", backgroundPoll = false) => {
     const suffix = vehicleType ? `?vehicle_type=${vehicleType}` : "";
-    return apiFetch<AreaSlotsResponse>(`/areas/${areaId}/slots${suffix}`);
+    return apiFetch<AreaSlotsResponse>(`/areas/${areaId}/slots${suffix}`, { backgroundPoll });
   },
 
   // Reservations (Driver)
-  listReservations: () => apiFetch<ReservationOut[]>("/reservations"),
+  listReservations: (backgroundPoll = false) =>
+    apiFetch<ReservationOut[]>("/reservations", { backgroundPoll }),
   createReservation: (payload: { vehicle_id: number; slot_id: number }) =>
     apiFetch<ReservationOut>("/reservations", { method: "POST", body: payload }),
   cancelReservation: (reservationId: number) =>
@@ -146,20 +190,24 @@ export const api = {
     apiFetch<VehicleOut>("/attendant/vehicles/walk-in", { method: "POST", body: payload }),
   createEntry: (payload: { area_id: number; vehicle_id: number; slot_id?: number | null }) =>
     apiFetch<TicketOut>("/attendant/entries", { method: "POST", body: payload }),
-  listAttendantSessions: (params?: { area_id?: number; q?: string }) => {
+  listAttendantSessions: (params?: { area_id?: number; q?: string; backgroundPoll?: boolean }) => {
     const qs = new URLSearchParams();
     if (params?.area_id) qs.set("area_id", String(params.area_id));
     if (params?.q?.trim()) qs.set("q", params.q.trim());
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
-    return apiFetch<TicketOut[]>(`/attendant/sessions${suffix}`);
+    return apiFetch<TicketOut[]>(`/attendant/sessions${suffix}`, {
+      backgroundPoll: params?.backgroundPoll,
+    });
   },
-  lookupSessions: (params?: { q?: string; live_only?: boolean; area_id?: number }) => {
+  lookupSessions: (params?: { q?: string; live_only?: boolean; area_id?: number; backgroundPoll?: boolean }) => {
     const qs = new URLSearchParams();
     if (params?.q?.trim()) qs.set("q", params.q.trim());
     if (params?.live_only !== undefined) qs.set("live_only", String(params.live_only));
     if (params?.area_id) qs.set("area_id", String(params.area_id));
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
-    return apiFetch<TicketOut[]>(`/sessions/lookup${suffix}`);
+    return apiFetch<TicketOut[]>(`/sessions/lookup${suffix}`, {
+      backgroundPoll: params?.backgroundPoll,
+    });
   },
   getTicketByRef: (ref: string) =>
     apiFetch<TicketOut>(`/tickets/${encodeURIComponent(ref)}`),
@@ -172,9 +220,12 @@ export const api = {
   getReceipt: (sessionId: number) => apiFetch<ReceiptOut>(`/sessions/${sessionId}/receipt`),
 
   // History, Activity, Notifications
-  driverHistory: () => apiFetch<TicketOut[]>("/driver/history"),
-  attendantDashboard: () => apiFetch<AttendantDashboardResponse>("/attendant/dashboard"),
-  attendantActivity: () => apiFetch<TicketOut[]>("/attendant/activity"),
+  driverHistory: (backgroundPoll = false) =>
+    apiFetch<TicketOut[]>("/driver/history", { backgroundPoll }),
+  attendantDashboard: (backgroundPoll = false) =>
+    apiFetch<AttendantDashboardResponse>("/attendant/dashboard", { backgroundPoll }),
+  attendantActivity: (backgroundPoll = false) =>
+    apiFetch<TicketOut[]>("/attendant/activity", { backgroundPoll }),
   listNotifications: (backgroundPoll = false) =>
     apiFetch<NotificationsListResponse>("/notifications", { backgroundPoll }),
   markNotificationRead: (noticeId: number) =>
@@ -229,9 +280,10 @@ export const api = {
       method: "PATCH",
       body: { reservation_hold_minutes },
     }),
-  adminDashboard: (date?: string) =>
+  adminDashboard: (date?: string, backgroundPoll = false) =>
     apiFetch<AdminDashboardResponse>(
-      date ? `/admin/dashboard?date=${encodeURIComponent(date)}` : "/admin/dashboard"
+      date ? `/admin/dashboard?date=${encodeURIComponent(date)}` : "/admin/dashboard",
+      { backgroundPoll }
     ),
   adminRecords: (params: {
     record_type: "sessions" | "reservations" | "payments";
@@ -240,6 +292,7 @@ export const api = {
     date_from?: string;
     date_to?: string;
     q?: string;
+    backgroundPoll?: boolean;
   }) => {
     const qs = new URLSearchParams({ record_type: params.record_type });
     if (params.area_id) qs.set("area_id", params.area_id);
@@ -248,15 +301,51 @@ export const api = {
     if (params.date_to) qs.set("date_to", params.date_to);
     if (params.q?.trim()) qs.set("q", params.q.trim());
     return apiFetch<TicketOut[] | ReservationOut[] | PaymentRecordOut[]>(
-      `/admin/records?${qs.toString()}`
+      `/admin/records?${qs.toString()}`,
+      { backgroundPoll: params.backgroundPoll }
     );
   },
-  adminReports: (params: { date_from?: string; date_to?: string; area_id?: string }) => {
+  adminReports: (params: {
+    date_from?: string;
+    date_to?: string;
+    area_id?: string;
+    backgroundPoll?: boolean;
+  }) => {
     const qs = new URLSearchParams();
     if (params.date_from) qs.set("date_from", params.date_from);
     if (params.date_to) qs.set("date_to", params.date_to);
     if (params.area_id) qs.set("area_id", params.area_id);
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
-    return apiFetch<AdminReportResponse>(`/admin/reports${suffix}`);
+    return apiFetch<AdminReportResponse>(`/admin/reports${suffix}`, {
+      backgroundPoll: params.backgroundPoll,
+    });
+  },
+  downloadAdminReportCsv: async (params: {
+    date_from?: string;
+    date_to?: string;
+    area_id?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params.date_from) qs.set("date_from", params.date_from);
+    if (params.date_to) qs.set("date_to", params.date_to);
+    if (params.area_id) qs.set("area_id", params.area_id);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    const res = await fetch(`/api/admin/reports/export.csv${suffix}`, {
+      method: "GET",
+      credentials: "include",
+      headers: { "X-VPMS-Tab-Id": getTabId() },
+    });
+    if (!res.ok) {
+      throw new ApiError(res.status, `CSV export failed (${res.status})`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `vpms_report_${params.date_from || "all"}_${params.date_to || "all"}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   },
 };

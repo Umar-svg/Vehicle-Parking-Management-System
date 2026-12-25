@@ -279,3 +279,98 @@ def test_attendant_dashboard_and_profile_security(client: TestClient, db_session
         headers=h_att_a,
     )
     assert pw_res.status_code == 200
+
+
+def test_three_simultaneous_tab_sessions_isolated_and_shared_db(
+    client: TestClient, db_session: Session
+):
+    """Per-tab HttpOnly cookies allow Admin, Driver, and Attendant to stay signed in
+    simultaneously on one shared browser cookie jar while sharing live DB state."""
+    w = _seed_authz_world(db_session)
+
+    t_admin = {"X-VPMS-Tab-Id": "t_111111111111"}
+    t_driver = {"X-VPMS-Tab-Id": "t_222222222222"}
+    t_att = {"X-VPMS-Tab-Id": "t_333333333333"}
+
+    # Log in all three roles on ONE TestClient (shared cookie jar) using distinct tab IDs
+    r_adm = client.post(
+        "/api/auth/login",
+        json={"email": "admin@authz.local", "password": "Password123!"},
+        headers=t_admin,
+    )
+    r_drv = client.post(
+        "/api/auth/login",
+        json={"email": "d1@authz.local", "password": "Password123!"},
+        headers=t_driver,
+    )
+    r_att = client.post(
+        "/api/auth/login",
+        json={"email": "atta@authz.local", "password": "Password123!"},
+        headers=t_att,
+    )
+    assert r_adm.status_code == 200
+    assert r_drv.status_code == 200
+    assert r_att.status_code == 200
+
+    # Verify three separate HttpOnly cookies were issued
+    assert "vpms_session_t_111111111111" in client.cookies
+    assert "vpms_session_t_222222222222" in client.cookies
+    assert "vpms_session_t_333333333333" in client.cookies
+
+    h_admin = {**t_admin, "X-CSRF-Token": r_adm.json()["csrf_token"]}
+    h_driver = {**t_driver, "X-CSRF-Token": r_drv.json()["csrf_token"]}
+    h_att = {**t_att, "X-CSRF-Token": r_att.json()["csrf_token"]}
+
+    # All three /api/auth/me calls return their own independent identities simultaneously
+    assert client.get("/api/auth/me", headers=t_admin).json()["user"]["role"] == "admin"
+    assert client.get("/api/auth/me", headers=t_driver).json()["user"]["role"] == "driver"
+    assert client.get("/api/auth/me", headers=t_att).json()["user"]["role"] == "attendant"
+
+    # Cross-role endpoints are still strictly enforced per tab
+    assert client.get("/api/admin/dashboard", headers=t_driver).status_code == 403
+    assert client.get("/api/admin/dashboard", headers=t_att).status_code == 403
+    assert client.get("/api/attendant/dashboard", headers=t_admin).status_code == 403
+
+    # Driver reserves slot_a in Tab 2 -> Admin (Tab 1) & Attendant (Tab 3) immediately see reserved=1
+    res_book = client.post(
+        "/api/reservations",
+        json={"vehicle_id": w["v1"].vehicle_id, "slot_id": w["slot_a"].slot_id},
+        headers=h_driver,
+    )
+    assert res_book.status_code == 201
+
+    adm_dash = client.get("/api/admin/dashboard", headers=t_admin).json()
+    att_dash = client.get("/api/attendant/dashboard", headers=t_att).json()
+    assert adm_dash["slot_totals"]["reserved"] == 1
+    assert att_dash["summary"]["reserved_slots_total"] == 1
+
+    # Logging out Driver (Tab 2) revokes ONLY Tab 2; Admin (Tab 1) & Attendant (Tab 3) remain active
+    assert client.post("/api/auth/logout", headers=h_driver).status_code == 200
+    assert client.get("/api/auth/me", headers=t_driver).status_code == 401
+    assert client.get("/api/auth/me", headers=t_admin).status_code == 200
+    assert client.get("/api/auth/me", headers=t_att).status_code == 200
+
+    # Attendant checks in the reserved vehicle in Tab 3 -> Admin Dashboard immediately shows occupied=1
+    tkt = client.post(
+        "/api/attendant/entries",
+        json={"area_id": w["area_a"].area_id, "vehicle_id": w["v1"].vehicle_id},
+        headers=h_att,
+    )
+    assert tkt.status_code == 201
+    adm_dash2 = client.get("/api/admin/dashboard", headers=t_admin).json()
+    assert adm_dash2["slot_totals"]["occupied"] == 1
+    assert adm_dash2["live_sessions_count"] == 1
+
+    # Admin updates hold minutes in Tab 1 -> Attendant (Tab 3) stays authenticated
+    assert (
+        client.patch(
+            "/api/admin/settings/hold-minutes",
+            json={"reservation_hold_minutes": 20},
+            headers=h_admin,
+        ).status_code
+        == 200
+    )
+    assert client.get("/api/auth/me", headers=t_att).status_code == 200
+
+    # Invalid/malicious X-VPMS-Tab-Id falls back safely (never crashes or leaks cookies)
+    assert client.get("/api/auth/me", headers={"X-VPMS-Tab-Id": "../evil;path=/"}).status_code == 401

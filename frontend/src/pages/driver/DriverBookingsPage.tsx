@@ -4,6 +4,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { TicketModal } from "../../components/TicketModal";
 import type { ReservationOut, TicketOut } from "../../types/vpms";
 import { formatCountdown, formatLocalDateTime, formatPKR } from "../../utils/format";
+import { useLiveRefresh } from "../../utils/liveSync";
 
 export function DriverBookingsPage() {
   const [reservations, setReservations] = useState<ReservationOut[]>([]);
@@ -17,12 +18,12 @@ export function DriverBookingsPage() {
   const [cancelling, setCancelling] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<TicketOut | null>(null);
 
-  const load = useCallback(async () => {
-    setError(null);
+  const load = useCallback(async (backgroundPoll = false) => {
+    if (!backgroundPoll) setError(null);
     try {
       const [resList, sessList] = await Promise.all([
-        api.listReservations(),
-        api.lookupSessions({ live_only: true }),
+        api.listReservations(backgroundPoll),
+        api.lookupSessions({ live_only: true, backgroundPoll }),
       ]);
       setReservations(resList);
       setActiveTickets(sessList);
@@ -30,17 +31,23 @@ export function DriverBookingsPage() {
         setServerOffsetMs(new Date(resList[0].server_time_utc).getTime() - Date.now());
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load bookings.");
+      if (!backgroundPoll) {
+        setError(err instanceof ApiError ? err.message : "Failed to load bookings.");
+      }
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load();
+    load(false);
     const id = window.setInterval(() => setTickNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [load]);
+
+  useLiveRefresh(() => {
+    load(true);
+  }, 5000);
 
   const handleConfirmCancel = async () => {
     if (!cancelTarget) return;
@@ -69,7 +76,7 @@ export function DriverBookingsPage() {
             Track live reservation holds (with server countdown) and currently active parking tickets.
           </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={load}>
+        <button type="button" className="btn btn-secondary" onClick={() => load(false)}>
           Refresh
         </button>
       </div>
