@@ -1,0 +1,46 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Python / Backend
+backend/.venv/
+backend/.venv313/
+backend/.venv314/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/playwright-report/
+frontend/test-results/
+
+# Backups & logs
+backups/*.sql
+backups/*.sql.gz
+*.log
+*.tmp
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+.env.*
+!.env.example
+backups/
+*.tsbuildinfo
+*.pem
+*.key
+*.dump
+*.sql
+!scripts/setup_mysql_user.sql
+.venv*/
+node_modules/
