@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../../api/client";
 import { ReceiptModal } from "../../components/ReceiptModal";
 import { TicketModal } from "../../components/TicketModal";
@@ -13,10 +14,16 @@ import type {
 import { formatDuration, formatLocalDateTime, formatPKR, normalizePlatePreview } from "../../utils/format";
 
 export function AttendantConsolePage() {
+  const [searchParams] = useSearchParams();
+  const initialAreaParam = searchParams.get("area");
+  const initialPlateParam = searchParams.get("plate") ?? "";
+
   const [areas, setAreas] = useState<AreaOut[]>([]);
-  const [selectedAreaId, setSelectedAreaId] = useState<number | null>(null);
+  const [selectedAreaId, setSelectedAreaId] = useState<number | null>(
+    initialAreaParam && !Number.isNaN(Number(initialAreaParam)) ? Number(initialAreaParam) : null
+  );
   const [liveSessions, setLiveSessions] = useState<TicketOut[]>([]);
-  const [sessionFilter, setSessionFilter] = useState("");
+  const [sessionFilter, setSessionFilter] = useState(initialPlateParam);
   const [loading, setLoading] = useState(true);
 
   // Entry workflow state (P-04)

@@ -73,10 +73,11 @@ export function Layout() {
   } else if (user.role === "attendant") {
     homePath = "/attendant";
     navItems = [
-      { to: "/attendant", label: "Entry & Checkout", end: true },
+      { to: "/attendant", label: "Dashboard", end: true },
+      { to: "/attendant/operations", label: "Entry & Checkout" },
       { to: "/attendant/slots", label: "Slot Grid" },
       { to: "/attendant/activity", label: "My Activity" },
-      { to: "/profile", label: "Password" },
+      { to: "/attendant/profile", label: "Profile" },
     ];
   } else {
     homePath = "/admin";

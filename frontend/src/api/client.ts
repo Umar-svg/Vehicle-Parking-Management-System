@@ -4,6 +4,7 @@ import type {
   AdminUserOut,
   AreaOut,
   AreaSlotsResponse,
+  AttendantDashboardResponse,
   AttendantVehicleLookupResponse,
   AuthSessionResponse,
   NotificationOut,
@@ -172,6 +173,7 @@ export const api = {
 
   // History, Activity, Notifications
   driverHistory: () => apiFetch<TicketOut[]>("/driver/history"),
+  attendantDashboard: () => apiFetch<AttendantDashboardResponse>("/attendant/dashboard"),
   attendantActivity: () => apiFetch<TicketOut[]>("/attendant/activity"),
   listNotifications: (backgroundPoll = false) =>
     apiFetch<NotificationsListResponse>("/notifications", { backgroundPoll }),

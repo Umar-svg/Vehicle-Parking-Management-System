@@ -254,3 +254,24 @@ export interface AdminReportResponse {
   by_area: AreaReportRow[];
   generated_at_utc: string;
 }
+
+export interface AttendantDashboardSummary {
+  assigned_area_count: number;
+  available_slots_total: number;
+  reserved_slots_total: number;
+  occupied_slots_total: number;
+  active_sessions_count: number;
+  awaiting_payment_count: number;
+  my_activity_count: number;
+  my_completed_count: number;
+}
+
+export interface AttendantDashboardResponse {
+  attendant: UserOut;
+  summary: AttendantDashboardSummary;
+  assigned_areas: AreaOut[];
+  active_sessions: TicketOut[];
+  awaiting_payment_sessions: TicketOut[];
+  recent_activity: TicketOut[];
+  server_time_utc: string;
+}

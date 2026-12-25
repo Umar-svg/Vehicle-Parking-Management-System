@@ -9,8 +9,10 @@ from app.models.entities import (
     SessionStatus,
     VehicleType,
 )
+from app.schemas.auth import UserOut
 from app.schemas.common import StrictModel
 from app.schemas.inventory import AreaOut, SlotCountsOut
+from app.schemas.operations import TicketOut
 
 
 class PaymentCreateRequest(StrictModel):
@@ -123,3 +125,24 @@ class AdminReportResponse(BaseModel):
     occupancy_percent: float
     by_area: list[AreaReportRow]
     generated_at_utc: str
+
+
+class AttendantDashboardSummary(BaseModel):
+    assigned_area_count: int
+    available_slots_total: int
+    reserved_slots_total: int
+    occupied_slots_total: int
+    active_sessions_count: int
+    awaiting_payment_count: int
+    my_activity_count: int
+    my_completed_count: int
+
+
+class AttendantDashboardResponse(BaseModel):
+    attendant: UserOut
+    summary: AttendantDashboardSummary
+    assigned_areas: list[AreaOut]
+    active_sessions: list[TicketOut]
+    awaiting_payment_sessions: list[TicketOut]
+    recent_activity: list[TicketOut]
+    server_time_utc: str

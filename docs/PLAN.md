@@ -1,7 +1,8 @@
 # Vehicle Parking Management System (VPMS) — Implementation Plan
 
 **Project:** Vehicle Parking Management System (SRE End-Semester Project)  
-**Baseline SRS:** `Vehicle_Parking_Management_System_SRS_Semester_Project.docx` (Version 0.3 — Proposed SRS)  
+**Original Baseline SRS (Preserved Untouched):** `Vehicle_Parking_Management_System_SRS_Semester_Project.docx` (Version 0.3)  
+**Synchronized SRS & ERD:** `docs/SRS_v0.4_Synchronized.md`, `docs/Vehicle_Parking_Management_System_SRS_v0.4.docx`, and `docs/ERD.md`  
 **Architecture:** Modular Monolith — React + TypeScript + Vite (`frontend/`) + FastAPI + SQLAlchemy 2 + Alembic + MySQL 8 InnoDB (`backend/`)
 
 ---
@@ -25,7 +26,7 @@
 | Actor | Role Code | Capabilities | Hard Restrictions (IR-01 / FR-04 / NFR-03) |
 |---|---|---|---|
 | **Driver** | `driver` | Self-register; login/logout; edit own name/phone & password; register/edit/deactivate own vehicles; search active areas & view availability/rates; reserve compatible available slot; view/cancel own confirmed reservation; view own active ticket/session, receipts & parking history; view & mark-read own notifications. | Cannot self-assign admin/attendant role; cannot view or mutate another driver's vehicles, reservations, tickets, receipts, or notifications; cannot access attendant or admin endpoints/pages. |
-| **Parking Attendant** | `attendant` | Provisioned by admin with assigned active area(s); login/logout; change own password; view live slot grid & counts for assigned areas; lookup vehicle by plate or register walk-in; verify confirmed unexpired reservation; process reserved or walk-in entry and issue unique ticket; retrieve permitted active sessions/tickets; freeze first checkout; record full cash/simulated-digital/zero-fee payment and view receipt; view own activity in assigned areas. | Restricted strictly to currently assigned active areas (checked on every request); cannot hijack an existing vehicle when registering walk-in; cannot edit rates/areas/slots/accounts; cannot view unassigned areas or other attendants' activity. |
+| **Parking Attendant** | `attendant` | Provisioned by admin with assigned active area(s); login/logout; dedicated Attendant Dashboard (`/attendant`) and Attendant Profile (`/attendant/profile`) showing name, email, phone, role, status, assigned areas, and secure password change; view live slot grid & counts for assigned areas; lookup vehicle by plate or register walk-in; verify confirmed unexpired reservation; process reserved or walk-in entry and issue unique ticket; retrieve permitted active sessions/tickets; freeze first checkout; record full cash/simulated-digital/zero-fee payment and view receipt; view own activity in assigned areas. | Restricted strictly to currently assigned active areas (checked on every request); cannot hijack an existing vehicle when registering walk-in; cannot edit rates/areas/slots/accounts; cannot view unassigned areas or other attendants' activity; cannot access admin endpoints/pages. |
 | **Administrator** | `admin` | Seeded securely via `.env`; login/logout; change own password; create/edit/activate/deactivate parking areas and slots; set nonnegative hourly rates; create/manage attendants and area assignments; view/deactivate/reactivate eligible drivers; configure reservation hold duration (5–60 min); view dashboard totals & daily paid revenue; search/filter all bookings, sessions, payments; generate on-screen reports (+ optional CSV export). | Cannot deactivate areas/slots/drivers with live bookings or sessions; cannot delete completed history or alter historical fees/tickets/receipts. |
 
 ---
@@ -249,7 +250,8 @@ All timestamps are stored in UTC (`DATETIME(6)`). All monetary values use `DECIM
   - `GET /api/reservations/{reservation_id}` (owner or admin only)
   - `POST /api/reservations` (create immediate hold with server expiry)
   - `POST /api/reservations/{reservation_id}/cancel` (owner cancels confirmed unexpired hold)
-- **Attendant Operations**:
+- **Attendant Operations & Dashboard**:
+  - `GET /api/attendant/dashboard` (attendant profile summary, assigned areas with live counts/rates, KPIs, current active & awaiting-payment sessions, recent activity)
   - `GET /api/attendant/vehicles/lookup?plate=...&area_id=...` (find vehicle + check confirmed unexpired reservation for area or other area)
   - `POST /api/attendant/vehicles/walk-in` (register new walk-in vehicle; rejects existing normalized plate)
   - `POST /api/attendant/entries` (reserved or walk-in check-in → atomic session + ticket)
@@ -306,3 +308,4 @@ All timestamps are stored in UTC (`DATETIME(6)`). All monetary values use `DECIM
 | **Stage 4** | Server checkout freeze, fee math (0, 1, 3599, 3600, 3601, 5400s), exact cash/simulated-digital/zero-fee payment, rollback on failure, receipts | TC-24–29, TC-45 (payment retry/failure), TC-51, TC-52 pass in pytest; Attendant checkout & receipt UI verified. |
 | **Stage 5** | History, attendant activity, in-app notifications, admin driver management, hold settings, dashboard revenue, record search, reports (+ CSV), responsive UI polish | TC-30–32, TC-35–39, TC-53, TC-54 pass; 360 px & 1280 px responsive checks pass; zero fake controls or hardcoded totals. |
 | **Stage 6** | Full TC-01–TC-54 verification, 50-user load test (NFR-01), frontend Vitest & Playwright E2E, restart persistence, timed backup/restore drill (NFR-08), `DEMO.md`, `README.md`, usability worksheet | All automated suites pass; `RTM.csv` and `STATUS.md` updated with honest evidence; unrun manual tests clearly marked `Not run`. |
+| **Stage 7 (Master Completion)** | Dedicated Attendant Dashboard (`/attendant`) & Profile (`/attendant/profile`), `GET /api/attendant/dashboard`, `TC-49` driver-to-admin API test (`test_stage7_attendant_and_security.py`), 12 synchronized SRS diagrams, `docs/ERD.md`, plain-English `SRS v0.4` (MD + DOCX), `docs/VERIFICATION.md` | 44/44 pytest + 6/6 Vitest + Chrome E2E pass; SRS v0.3 preserved untouched; `NFR-09`–`NFR-11` segregated in Appendix A; all docs synchronized. |

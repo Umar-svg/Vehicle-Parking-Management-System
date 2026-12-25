@@ -15,7 +15,7 @@ The public homepage explains how reservations work and links to driver registrat
 | Role | What the user can do |
 | --- | --- |
 | Driver | Register cars and motorcycles, search by location, reserve or cancel a slot, review receipts and notifications |
-| Attendant | Handle reservations and walk-ins in assigned areas, issue tickets, check out vehicles and record payments |
+| Attendant | View the attendant dashboard, manage your profile, handle reservations and walk-ins in assigned areas, issue tickets, check out vehicles and record payments |
 | Administrator | Configure areas, slots, rates and staff assignments, review occupancy and filter revenue reports |
 
 ## How a parking session works
@@ -123,6 +123,9 @@ Pop-Location
 ```
 
 ## Requirements and documentation
+
+- [SRS v0.4](docs/Vehicle_Parking_Management_System_SRS_v0.4.docx) · [Markdown version](docs/SRS_v0.4_Synchronized.md) · [ERD](docs/ERD.md)
+- [Project status](docs/STATUS.md) · [Detailed setup, API and change log](docs/PROJECT_GUIDE.md)
 
 This Software Requirements Engineering semester project uses [a traceability matrix](docs/RTM.csv) to connect requirements with implementation and acceptance tests. The matrix includes Jira issue references and Zephyr test cases for cycle `VPMS-R1`.
 

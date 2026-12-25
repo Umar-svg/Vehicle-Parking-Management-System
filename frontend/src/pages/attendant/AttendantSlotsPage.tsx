@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../../api/client";
 import { SlotGrid } from "../../components/SlotGrid";
 import type { AreaOut, AreaSlotsResponse } from "../../types/vpms";
 import { formatPKR } from "../../utils/format";
 
 export function AttendantSlotsPage() {
+  const [searchParams] = useSearchParams();
+  const initialAreaParam = searchParams.get("area");
   const [areas, setAreas] = useState<AreaOut[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [grid, setGrid] = useState<AreaSlotsResponse | null>(null);
@@ -24,13 +27,16 @@ export function AttendantSlotsPage() {
       .listAreas()
       .then((list) => {
         setAreas(list);
-        if (list[0]) {
-          setSelectedId(list[0].area_id);
-          loadGrid(list[0].area_id);
+        const requested =
+          initialAreaParam && list.find((a) => a.area_id === Number(initialAreaParam));
+        const target = requested ?? list[0];
+        if (target) {
+          setSelectedId(target.area_id);
+          loadGrid(target.area_id);
         }
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : "Failed to load areas."));
-  }, [loadGrid]);
+  }, [initialAreaParam, loadGrid]);
 
   return (
     <div>

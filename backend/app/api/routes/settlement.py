@@ -9,6 +9,7 @@ from app.schemas.operations import ReservationOut, TicketOut
 from app.schemas.settlement import (
     AdminDashboardResponse,
     AdminReportResponse,
+    AttendantDashboardResponse,
     HoldMinutesUpdateRequest,
     NotificationOut,
     NotificationsListResponse,
@@ -63,6 +64,14 @@ def driver_history(
     db: Session = Depends(get_db),
 ) -> list[TicketOut]:
     return reporting_service.list_driver_history(db, ctx.user)
+
+
+@router.get("/attendant/dashboard", response_model=AttendantDashboardResponse)
+def attendant_dashboard(
+    ctx: AuthContext = Depends(require_roles(UserRole.ATTENDANT)),
+    db: Session = Depends(get_db),
+) -> AttendantDashboardResponse:
+    return reporting_service.get_attendant_dashboard(db, ctx.user)
 
 
 @router.get("/attendant/activity", response_model=list[TicketOut])

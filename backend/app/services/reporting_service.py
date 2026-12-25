@@ -30,14 +30,17 @@ from app.schemas.settlement import (
     AdminDashboardResponse,
     AdminReportResponse,
     AreaReportRow,
+    AttendantDashboardResponse,
+    AttendantDashboardSummary,
     NotificationOut,
     NotificationsListResponse,
     PaymentRecordOut,
     SettingsOut,
 )
 from app.security import normalize_plate
+from app.services.auth_service import serialize_user
 from app.services.checkout_service import PAYMENT_METHOD_LABELS
-from app.services.entry_service import serialize_session_ticket
+from app.services.entry_service import lookup_sessions_for_user, serialize_session_ticket
 from app.services.expiry_service import expire_due_reservations
 from app.services.inventory_service import list_areas_for_user
 from app.services.reservation_service import get_hold_minutes, serialize_reservation
@@ -99,6 +102,36 @@ def list_attendant_activity(db: Session, attendant: User) -> list[TicketOut]:
         .limit(200)
     ).all()
     return [serialize_session_ticket(db, s) for s in rows]
+
+
+def get_attendant_dashboard(db: Session, attendant: User) -> AttendantDashboardResponse:
+    assigned_areas = list_areas_for_user(db, attendant)
+    live_sessions = lookup_sessions_for_user(db, attendant, live_only=True)
+    active_sessions = [s for s in live_sessions if s.status == SessionStatus.ACTIVE]
+    awaiting_sessions = [s for s in live_sessions if s.status == SessionStatus.AWAITING_PAYMENT]
+    my_activity = list_attendant_activity(db, attendant)
+    my_completed = sum(1 for s in my_activity if s.status == SessionStatus.COMPLETED)
+
+    summary = AttendantDashboardSummary(
+        assigned_area_count=len(assigned_areas),
+        available_slots_total=sum(a.counts.available for a in assigned_areas),
+        reserved_slots_total=sum(a.counts.reserved for a in assigned_areas),
+        occupied_slots_total=sum(a.counts.occupied for a in assigned_areas),
+        active_sessions_count=len(active_sessions),
+        awaiting_payment_count=len(awaiting_sessions),
+        my_activity_count=len(my_activity),
+        my_completed_count=my_completed,
+    )
+
+    return AttendantDashboardResponse(
+        attendant=serialize_user(db, attendant),
+        summary=summary,
+        assigned_areas=assigned_areas,
+        active_sessions=active_sessions,
+        awaiting_payment_sessions=awaiting_sessions,
+        recent_activity=my_activity[:10],
+        server_time_utc=to_utc_iso(utcnow()) or "",
+    )
 
 
 def list_driver_notifications(db: Session, driver: User) -> NotificationsListResponse:

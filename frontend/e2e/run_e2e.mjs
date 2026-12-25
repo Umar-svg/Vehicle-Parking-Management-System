@@ -103,11 +103,24 @@ async function runBrowserSuite(browserInfo, runIndex) {
     await page.click('button:has-text("Logout")');
     await page.waitForURL("**/login");
 
-    // 3. Attendant flow (P-04 & P-05): login -> reserved check-in -> walk-in -> checkout -> payment -> receipt
+    // 3. Attendant flow (Dashboard, Profile, Entry & Checkout P-04 & P-05)
     await page.fill("#auth-email", "attendant@vpms.local");
     await page.fill("#auth-password", DEMO_PW);
     await page.click('button[type="submit"]');
     await page.waitForURL("**/attendant");
+    await page.waitForSelector('h1:has-text("Parking Attendant Dashboard")');
+    await assertNoHorizontalOverflow(page, `${browserInfo.name} Attendant Dashboard`);
+
+    // Check dedicated Attendant Profile page
+    await page.click('nav a:has-text("Profile")');
+    await page.waitForURL("**/attendant/profile");
+    await page.waitForSelector('h1:has-text("Attendant Profile")');
+    await page.waitForSelector('text=Central Parking');
+    await assertNoHorizontalOverflow(page, `${browserInfo.name} Attendant Profile`);
+
+    // Go to Entry & Checkout console
+    await page.click('nav a:has-text("Entry & Checkout")');
+    await page.waitForURL("**/attendant/operations");
     await page.waitForSelector('h1:has-text("Attendant Operations Console")');
     await assertNoHorizontalOverflow(page, `${browserInfo.name} Attendant Console`);
 

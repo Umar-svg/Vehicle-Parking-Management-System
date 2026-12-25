@@ -1,6 +1,8 @@
 import { FormEvent, useState } from "react";
+import { Navigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { formatLocalDateTime } from "../utils/format";
 
 export function ProfilePage() {
   const { user, refreshUser } = useAuth();
@@ -17,6 +19,9 @@ export function ProfilePage() {
   const [savingPw, setSavingPw] = useState(false);
 
   if (!user) return null;
+  if (user.role === "attendant") {
+    return <Navigate to="/attendant/profile" replace />;
+  }
 
   const handleProfileSave = async (e: FormEvent) => {
     e.preventDefault();
@@ -66,6 +71,36 @@ export function ProfilePage() {
       </div>
 
       <div className="grid-2">
+        {user.role === "admin" && (
+          <section className="card">
+            <h2>Administrator Account</h2>
+            <div className="slip-box">
+              <div className="slip-row">
+                <strong>Full Name</strong>
+                <span>{user.name}</span>
+              </div>
+              <div className="slip-row">
+                <strong>Email Address</strong>
+                <span>{user.email}</span>
+              </div>
+              <div className="slip-row">
+                <strong>Role</strong>
+                <span className="badge badge-active">Administrator</span>
+              </div>
+              <div className="slip-row">
+                <strong>Status</strong>
+                <span className={`badge ${user.is_active ? "badge-available" : "badge-inactive"}`}>
+                  {user.is_active ? "Active" : "Inactive"}
+                </span>
+              </div>
+              <div className="slip-row">
+                <strong>Created (PKT)</strong>
+                <span>{formatLocalDateTime(user.created_at)}</span>
+              </div>
+            </div>
+          </section>
+        )}
+
         {user.role === "driver" && (
           <section className="card">
             <h2>Driver Profile</h2>

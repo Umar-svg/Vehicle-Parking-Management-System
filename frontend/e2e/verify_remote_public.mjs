@@ -177,6 +177,19 @@ async function main() {
     await page2.fill("#auth-password", DEMO_PW);
     await page2.click('button[type="submit"]');
     await page2.waitForURL("**/attendant");
+    await page2.waitForSelector('h1:has-text("Parking Attendant Dashboard")');
+    await assertNoOverflow(page2, "Attendant Dashboard");
+
+    // Verify dedicated Attendant Profile page
+    await page2.click('nav a:has-text("Profile")');
+    await page2.waitForURL("**/attendant/profile");
+    await page2.waitForSelector('h1:has-text("Attendant Profile")');
+    await page2.waitForSelector('text=Central Parking');
+    await assertNoOverflow(page2, "Attendant Profile");
+
+    // Navigate to Entry & Checkout Console
+    await page2.click('nav a:has-text("Entry & Checkout")');
+    await page2.waitForURL("**/attendant/operations");
     await page2.waitForSelector('h1:has-text("Attendant Operations Console")');
     await assertNoOverflow(page2, "Attendant Console");
 

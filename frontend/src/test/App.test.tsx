@@ -1,10 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { SlotGrid } from "../components/SlotGrid";
 import { AuthProvider } from "../context/AuthContext";
 import { LoginPage } from "../pages/LoginPage";
+import { AttendantDashboardPage } from "../pages/attendant/AttendantDashboardPage";
+import { AttendantProfilePage } from "../pages/attendant/AttendantProfilePage";
 import type { SlotOut } from "../types/vpms";
 import { formatCountdown, formatDuration, formatPKR, normalizePlatePreview } from "../utils/format";
 
@@ -125,5 +127,119 @@ describe("LoginPage (P-01)", () => {
     expect(screen.getByLabelText(/Full name/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create Driver Account" })).toBeInTheDocument();
     expect(screen.queryByText(/Select role/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("Parking Attendant Dashboard & Profile Pages", () => {
+  const mockAttendantUser = {
+    user_id: 2,
+    name: "Bilal Ahmed",
+    email: "attendant@vpms.local",
+    phone: "0301-5550101",
+    role: "attendant" as const,
+    is_active: true,
+    created_at: "2026-12-25T05:00:00Z",
+    assigned_areas: [
+      {
+        area_id: 1,
+        name: "Central Parking",
+        location: "Jinnah Avenue, Sector F-6",
+        is_active: true,
+      },
+    ],
+  };
+
+  it("renders AttendantProfilePage with account info, assigned areas, and password change form", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          user: mockAttendantUser,
+          csrf_token: "test-csrf",
+          server_time_utc: "2026-12-25T10:00:00Z",
+          idle_timeout_minutes: 30,
+        }),
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <AttendantProfilePage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Attendant Profile" })).toBeInTheDocument();
+    });
+    expect(screen.getByText("Bilal Ahmed")).toBeInTheDocument();
+    expect(screen.getByText("attendant@vpms.local")).toBeInTheDocument();
+    expect(screen.getByText("Parking Attendant")).toBeInTheDocument();
+    expect(screen.getByText("Central Parking")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update Password" })).toBeInTheDocument();
+  });
+
+  it("renders AttendantDashboardPage with assigned areas, live sessions, and navigation", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          attendant: mockAttendantUser,
+          summary: {
+            assigned_area_count: 1,
+            available_slots_total: 4,
+            reserved_slots_total: 1,
+            occupied_slots_total: 1,
+            active_sessions_count: 1,
+            awaiting_payment_count: 0,
+            my_activity_count: 1,
+            my_completed_count: 0,
+          },
+          assigned_areas: [
+            {
+              area_id: 1,
+              name: "Central Parking",
+              location: "Jinnah Avenue, Sector F-6",
+              is_active: true,
+              current_hourly_rate: "100.00",
+              counts: {
+                total: 6,
+                available: 4,
+                reserved: 1,
+                occupied: 1,
+                inactive: 0,
+                available_car: 2,
+                available_motorcycle: 2,
+              },
+              created_at: "2026-12-25T05:00:00Z",
+            },
+          ],
+          active_sessions: [],
+          awaiting_payment_sessions: [],
+          recent_activity: [],
+          server_time_utc: "2026-12-25T10:00:00Z",
+        }),
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <AttendantDashboardPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Parking Attendant Dashboard" })).toBeInTheDocument();
+    });
+    expect(screen.getByText("Central Parking")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Entry & Checkout Console/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /My Profile/i })).toBeInTheDocument();
   });
 });

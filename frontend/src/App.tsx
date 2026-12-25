@@ -11,6 +11,8 @@ import { AdminRecordsPage } from "./pages/admin/AdminRecordsPage";
 import { AdminReportsPage } from "./pages/admin/AdminReportsPage";
 import { AttendantActivityPage } from "./pages/attendant/AttendantActivityPage";
 import { AttendantConsolePage } from "./pages/attendant/AttendantConsolePage";
+import { AttendantDashboardPage } from "./pages/attendant/AttendantDashboardPage";
+import { AttendantProfilePage } from "./pages/attendant/AttendantProfilePage";
 import { AttendantSlotsPage } from "./pages/attendant/AttendantSlotsPage";
 import { DriverBookingsPage } from "./pages/driver/DriverBookingsPage";
 import { DriverDashboardPage } from "./pages/driver/DriverDashboardPage";
@@ -116,6 +118,14 @@ export function App() {
           path="/attendant"
           element={
             <RequireRole roles={["attendant"]}>
+              <AttendantDashboardPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/attendant/operations"
+          element={
+            <RequireRole roles={["attendant"]}>
               <AttendantConsolePage />
             </RequireRole>
           }
@@ -133,6 +143,14 @@ export function App() {
           element={
             <RequireRole roles={["attendant"]}>
               <AttendantActivityPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/attendant/profile"
+          element={
+            <RequireRole roles={["attendant"]}>
+              <AttendantProfilePage />
             </RequireRole>
           }
         />

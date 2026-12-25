@@ -15,7 +15,7 @@
 1. Start the local VPMS stack (`.\scripts\start_all.ps1`) and confirm `http://localhost:5173` loads in Chrome or Edge.
 2. Reset demo data with the reproducible 90-minute scenario (`.\scripts\reset_demo_db.ps1 -ConfirmReset -With90MinScenario`) before the attendant cohort begins.
 3. Use a stopwatch or system timer. Record wall-clock start and completion timestamps honestly.
-4. For the attendant cohort, provide a **standardized 2-minute orientation** showing where the Assigned Area selector, Live Sessions table, Checkout button, and Payment form appear before starting the timer.
+4. For the attendant cohort, provide a **standardized 2-minute orientation** showing the Attendant Dashboard (`/attendant`), Attendant Profile (`/attendant/profile`), Entry & Checkout screen (`/attendant/operations`), Assigned Area selector, Live Sessions table, Checkout button, and Payment form before starting the timer.
 
 ---
 
